@@ -1,0 +1,13 @@
+# Ignore all compiler-generated object and dependency directories
+**/Make/linux64*/
+**/Make/freebsd*/
+**/Make/darwin*/
+**/lnInclude/
+
+platforms
+bin/
+lib/
+
+.DS_Store
+Thumbs.db
+
