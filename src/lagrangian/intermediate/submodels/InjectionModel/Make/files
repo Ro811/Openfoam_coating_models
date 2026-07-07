@@ -1,0 +1,3 @@
+makeNozzle.C
+
+LIB = $(FOAM_USER_LIBBIN)/libmyLagrangianInjectionModels
