@@ -114,8 +114,8 @@ void Foam::FlatFanNozzle<CloudType>::setInjectionGeometry()
 
         tanVec1_ = tangent/magTangent;
         tanVec2_ = direction_^tanVec1_;
-        virtualOrigin_ = positionVsTime_->value(0) - (outerDiameter_ / (2.0 * tan(degToRad(thetaOuter_->value(0))))) * direction_;
     }
+    virtualOrigin_ = positionVsTime_->value(0) - (outerDiameter_ / (2.0 * tan(degToRad(thetaOuter_->value(0))))) * direction_;
 }
 
 
@@ -473,7 +473,6 @@ void Foam::FlatFanNozzle<CloudType>::setPositionAndCell
 
         tanVec1_ = tangent/magTangent;
         tanVec2_ = direction_^tanVec1_;
-        virtualOrigin_ = positionVsTime_->value(t) - (outerDiameter_ / (2.0 * tan(degToRad(thetaOuter_->value(t))))) * direction_;
     }
 
     scalar beta = mathematical::twoPi*rndGen.globalSample01<scalar>();
@@ -554,6 +553,12 @@ void Foam::FlatFanNozzle<CloudType>::setPositionAndCell
                     << "Injection method 'arc' is only compatible with "
                     << "flow type 'pressureDrivenVelocity'"
                     << exit(FatalError);
+            }
+
+            if (!positionVsTime_->constant())
+            {
+                virtualOrigin_ = positionVsTime_->value(t) - (outerDiameter_ / (2.0 * tan(degToRad(thetaOuter_->value(t))))) * direction_;
+
             }
 
             // Compute the break-up length (flat sheet) Fraser et al. (1962)
