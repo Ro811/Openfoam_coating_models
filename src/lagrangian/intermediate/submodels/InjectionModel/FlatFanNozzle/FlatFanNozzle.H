@@ -114,6 +114,14 @@ public:
 
     static const Enum<flowType> flowTypeNames;
 
+    enum class distributionType
+    {
+        dtUniform,
+        dtTapered
+    };
+
+    static const Enum<distributionType> distributionTypeNames;
+
 
 private:
 
@@ -124,6 +132,9 @@ private:
 
         //- Flow type
         flowType flowType_;
+
+        //- Distribution type
+        distributionType distributionType_;
 
         //- Outer nozzle diameter [m]
         const scalar outerDiameter_;

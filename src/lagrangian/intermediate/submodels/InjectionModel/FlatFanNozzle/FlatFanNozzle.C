@@ -48,6 +48,17 @@ Foam::FlatFanNozzle<CloudType>::injectionMethodNames
     { injectionMethod::imArc, "arc" },
 });
 
+template<class CloudType>
+const Foam::Enum
+<
+    typename Foam::FlatFanNozzle<CloudType>::distributionType
+>
+Foam::FlatFanNozzle<CloudType>::distributionTypeNames
+({
+    { distributionType::dtUniform, "uniform" },
+    { distributionType::dtTapered, "tapered" },
+});
+
 
 template<class CloudType>
 const Foam::Enum
@@ -195,6 +206,10 @@ Foam::FlatFanNozzle<CloudType>::FlatFanNozzle
         injectionMethodNames.get("injectionMethod", this->coeffDict())
     ),
     flowType_(flowTypeNames.get("flowType", this->coeffDict())),
+    distributionType_
+    (
+        distributionTypeNames.get("distributionType", this->coeffDict())
+    ),
     outerDiameter_(this->coeffDict().getScalar("outerDiameter")),
     innerDiameter_(this->coeffDict().getScalar("innerDiameter")),
     rhoG_(this->coeffDict().getScalar("rhoG")),
@@ -340,6 +355,7 @@ Foam::FlatFanNozzle<CloudType>::FlatFanNozzle
     InjectionModel<CloudType>(im),
     injectionMethod_(im.injectionMethod_),
     flowType_(im.flowType_),
+    distributionType_(im.distributionType_),
     outerDiameter_(im.outerDiameter_),
     innerDiameter_(im.innerDiameter_),
     rhoG_(im.rhoG_),
@@ -478,35 +494,42 @@ void Foam::FlatFanNozzle<CloudType>::setPositionAndCell
     scalar beta = mathematical::twoPi*rndGen.globalSample01<scalar>();
     normal_ = tanVec1_*cos(beta) + tanVec2_*sin(beta);
     
-    // Random
-    randThetaFan_ =(-1 + rndGen.globalSample01<scalar>() * 2) * thetaOuter_->value(t);
 
-
-    // // Gaussian
-    // // 1. Generate and filter using rejection sampling
-    // scalar rawGauss = 2.0; // Initialize outside bounds to enter loop
-
-    // while (rawGauss < -1.0 || rawGauss > 1.0)
-    // {
-    //     rawGauss = rndGen.globalGaussNormal<scalar>();
-    // }
-
-    // // 2. Apply your formula safely
-    // // randThetaFan_ = rawGauss * thetaOuter_->value(t);
-
-
-    // // Tangent random
-    // scalar maxTan = ::tan(degToRad(thetaOuter_->value(t)));
-    // scalar randTan = (-1 + rndGen.globalSample01<scalar>() * 2) * maxTan;
-    // randThetaFan_ = radToDeg(::atan(randTan));
-
-    // scalar rawGauss = 4.0; 
-    // while (rawGauss < -2.5 || rawGauss > 2.5)
-    // {
-    //     rawGauss = rndGen.globalGaussNormal<scalar>();
-    // }
-
-    // randThetaFan_ = (rawGauss / 2.5) * thetaOuter_->value(t);
+    switch (distributionType_)
+    {
+        case distributionType::dtUniform:
+        {
+            // Random
+            randThetaFan_ =(-1 + rndGen.globalSample01<scalar>() * 2) * thetaOuter_->value(t);
+            break;
+        }
+        case distributionType::dtTapered:
+        {
+            // Tapered distribution
+            // 0.6 cos(0.84 * theta/theta_max)^8
+            scalar thetaMax = thetaOuter_->value(t);
+            bool accepted = false;
+            while (!accepted)
+            {
+                scalar randSample = (-1 + rndGen.globalSample01<scalar>() * 2) * thetaOuter_->value(t);
+                scalar prob = 0.6 * pow(cos(0.84 * randSample / thetaMax), 8);
+                scalar randProb = rndGen.globalSample01<scalar>();
+                if (randProb < prob)
+                {
+                    randThetaFan_ = randSample;
+                    accepted = true;
+                }
+            }
+            break;
+        }
+        default:
+        {
+            FatalErrorInFunction
+                << "Unhandled distribution type "
+                << distributionTypeNames[distributionType_]
+                << exit(FatalError);
+        }
+    }
 
     randThetaFanDispersion_ = (-1 + rndGen.globalSample01<scalar>() * 2) * thetaFanDispersion_->value(t);
     randThetaFanDispersion2_ = (-1 + rndGen.globalSample01<scalar>() * 2) * thetaFanDispersion_->value(t);
