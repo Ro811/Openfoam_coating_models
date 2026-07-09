@@ -522,12 +522,13 @@ void Foam::FlatFanNozzle<CloudType>::setPositionAndCell
             }
             break;
         }
+        // Defaults to uniform distribution if an unrecognized distribution type is provided
         default:
         {
-            FatalErrorInFunction
-                << "Unhandled distribution type "
-                << distributionTypeNames[distributionType_]
-                << exit(FatalError);
+            // Random
+            randThetaFan_ =(-1 + rndGen.globalSample01<scalar>() * 2) * thetaOuter_->value(t);
+            break;
+
         }
     }
 
