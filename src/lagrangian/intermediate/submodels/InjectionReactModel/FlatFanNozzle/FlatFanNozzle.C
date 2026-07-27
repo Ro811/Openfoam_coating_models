@@ -512,7 +512,7 @@ void Foam::FlatFanNozzle<CloudType>::setPositionAndCell
             while (!accepted)
             {
                 scalar randSample = (-1 + rndGen.globalSample01<scalar>() * 2) * thetaOuter_->value(t);
-                scalar prob = 0.6 * pow(cos(0.84 * randSample / thetaMax), 8);
+                scalar prob = 0.59 * exp(-pow((randSample/54.71), 6));
                 scalar randProb = rndGen.globalSample01<scalar>();
                 if (randProb < prob)
                 {
