@@ -196,6 +196,15 @@ private:
         //- Random fan angle dispersion (fan direction)
         scalar randThetaFanDispersion2_;
 
+        //- Inverse CDF for tapered distribution (optional)        
+        fileName taperedCSVfile;
+
+        //- CDF table for tapered distribution (optional)
+        DynamicList<scalar> cdfTable_;
+        
+        //- Theta table for tapered distribution (optional)
+        DynamicList<scalar> thetaTable_;
+
         //- Swirl velocity (optional)
         autoPtr<Function1<scalar>> omegaPtr_;
 
@@ -263,6 +272,8 @@ private:
 
         //- Set the injection flow type
         void setFlowType();
+
+        scalar interpolateCDFInverse(scalar x);
 
 
 public:

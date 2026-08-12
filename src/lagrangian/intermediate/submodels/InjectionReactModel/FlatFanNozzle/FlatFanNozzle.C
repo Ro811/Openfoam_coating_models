@@ -31,6 +31,9 @@ License
 #include "unitConversion.H"
 #include "distributionModel.H"
 #include "axisAngleRotation.H"
+#include <fstream>
+#include <sstream>
+#include <string>
 
 using namespace Foam::constant;
 
@@ -189,6 +192,23 @@ void Foam::FlatFanNozzle<CloudType>::setFlowType()
     }
 }
 
+template<class CloudType>
+double Foam::FlatFanNozzle<CloudType>::interpolateCDFInverse(double x)
+{
+    // Obtain step size for interpolation
+    double stepSize = cdfTable_[1] - cdfTable_[0];
+
+    // Find the index of the lower bound of the interval
+    label index = static_cast<label>(std::floor(x / stepSize));
+
+    // Obtain theta for injection (Linear interpolation)
+    double theta = 0.0;
+    double slope = (thetaTable_[index + 1] - thetaTable_[index]) / (cdfTable_[index + 1] - cdfTable_[index]);
+    theta = thetaTable_[index] + (x - cdfTable_[index]) * slope;
+    return theta;
+}
+
+
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
@@ -228,6 +248,14 @@ Foam::FlatFanNozzle<CloudType>::FlatFanNozzle
     randThetaFan_(0.0),
     randThetaFanDispersion_(0.0),
     randThetaFanDispersion2_(0.0),
+    taperedCSVfile
+    (
+        this->coeffDict().lookupOrDefault
+        (
+            "taperedCSVfile",
+            fileName("")
+        )
+    ),
     omegaPtr_
     (
         Function1<scalar>::NewIfPresent
@@ -338,6 +366,33 @@ Foam::FlatFanNozzle<CloudType>::FlatFanNozzle
 
     setFlowType();
 
+    // Read the tapered distribution CSV file if provided
+    if (!taperedCSVfile.empty())
+    {
+        std::ifstream csvFile(taperedCSVfile.c_str());
+        if (!csvFile.is_open())
+        {
+            FatalErrorInFunction
+                << "Failed to open tapered distribution CSV file: "
+                << taperedCSVfile
+                << exit(FatalError);
+        }
+        std::string line;
+        while (std::getline(csvFile, line)) {
+            std::stringstream ss(line);
+            std::string token;
+            std::vector<scalar> data;
+            while (std::getline(ss, token, ',')) {
+                double value = std::stod(token);
+                data.emplace_back(value);
+                }
+            cdfTable_.append(data[0]);
+            thetaTable_.append(data[1]);
+            }
+            csvFile.close();
+    }
+
+
 
     // Set total volume to inject
     this->volumeTotal_ = flowRateProfile_->integrate(0.0, duration_);
@@ -374,6 +429,7 @@ Foam::FlatFanNozzle<CloudType>::FlatFanNozzle
     randThetaFan_(im.randThetaFan_),
     randThetaFanDispersion_(im.randThetaFanDispersion_),
     randThetaFanDispersion2_(im.randThetaFanDispersion2_),
+    taperedCSVfile(im.taperedCSVfile),
     omegaPtr_(im.omegaPtr_.clone()),
     parcelsPerSecond_(im.parcelsPerSecond_),
     flowRateProfile_(im.flowRateProfile_.clone()),
@@ -458,8 +514,8 @@ Foam::scalar Foam::FlatFanNozzle<CloudType>::volumeToInject
 template<class CloudType>
 void Foam::FlatFanNozzle<CloudType>::setPositionAndCell
 (
-    const label,
-    const label,
+    const label parcelI,
+    const label nParcels,
     const scalar time,
     vector& position,
     label& cellOwner,
@@ -497,29 +553,68 @@ void Foam::FlatFanNozzle<CloudType>::setPositionAndCell
 
     switch (distributionType_)
     {
+        // case distributionType::dtUniform:
+        // {
+        //     // Random
+        //     randThetaFan_ =(-1 + rndGen.globalSample01<scalar>() * 2) * thetaOuter_->value(t);
+        //     break;
+        // }
         case distributionType::dtUniform:
         {
-            // Random
-            randThetaFan_ =(-1 + rndGen.globalSample01<scalar>() * 2) * thetaOuter_->value(t);
+            static int i;
+            static constexpr label fanSamples = 1000;
+            scalar thetaMax = thetaOuter_->value(t);
+
+            label id = i % fanSamples;
+
+            scalar u = std::fmod(id*0.6180339887498949, 1.0);
+
+            //scalar u = (parcelI + 0.5)/scalar(nParcels);
+
+            randThetaFan_ =
+                (-1.0 + 2.0*u) * thetaMax;
+            i = i + 1;
             break;
         }
         case distributionType::dtTapered:
         {
-            // Tapered distribution
-            // 0.6 cos(0.84 * theta/theta_max)^8
-            scalar thetaMax = thetaOuter_->value(t);
-            bool accepted = false;
-            while (!accepted)
+            if (taperedCSVfile.empty())
             {
-                scalar randSample = (-1 + rndGen.globalSample01<scalar>() * 2) * thetaOuter_->value(t);
-                scalar prob = 0.59 * exp(-pow((randSample/54.71), 6));
-                scalar randProb = rndGen.globalSample01<scalar>();
-                if (randProb < prob)
-                {
-                    randThetaFan_ = randSample;
-                    accepted = true;
-                }
+                FatalErrorInFunction
+                    << "Tapered distribution selected, but no CSV file provided."
+                    << exit(FatalError);
             }
+
+            // Tapered distribution
+            scalar thetaMax = thetaOuter_->value(t);
+
+            // Rejection sampling method to sample from the tapered distribution
+            // bool accepted = false;
+
+            // while (!accepted)
+            // {
+            //     scalar randSample = (-1 + rndGen.globalSample01<scalar>() * 2) * thetaOuter_->value(t);
+            //     scalar prob = exp(-pow((randSample/54.71), 6));
+            //     scalar randProb = rndGen.globalSample01<scalar>();
+            //     if (randProb < prob)
+            //     {
+            //         randThetaFan_ = randSample;
+            //         accepted = true;
+            //     }
+            // }
+
+            // Inverse transform sampling method to sample from the tapered distribution
+            static int i;
+            static constexpr label fanSamples = 1000;
+
+            label id = i % fanSamples;
+
+            scalar u = std::fmod((id + 0.5)*0.6180339887498949, 1.0);
+            scalar u2 =std::fmod((id + 0.5)*0.7548776662466927,1.0);
+            randThetaFan_ = interpolateCDFInverse(u) * thetaMax;
+            scalar edgeFactor = sqrt(max(0.0, 1.0 - sqr(randThetaFan_/thetaMax)));
+            randThetaFanDispersion2_ = edgeFactor* (-1 + 2 * u2) * thetaFanDispersion_->value(t);
+            i = i + 1;
             break;
         }
         // Defaults to uniform distribution if an unrecognized distribution type is provided
@@ -527,13 +622,12 @@ void Foam::FlatFanNozzle<CloudType>::setPositionAndCell
         {
             // Random
             randThetaFan_ =(-1 + rndGen.globalSample01<scalar>() * 2) * thetaOuter_->value(t);
+            randThetaFanDispersion_ = (-1 + rndGen.globalSample01<scalar>() * 2) * thetaFanDispersion_->value(t);
+            randThetaFanDispersion2_ = (-1 + rndGen.globalSample01<scalar>() * 2) * thetaFanDispersion_->value(t);
             break;
 
         }
     }
-
-    randThetaFanDispersion_ = (-1 + rndGen.globalSample01<scalar>() * 2) * thetaFanDispersion_->value(t);
-    randThetaFanDispersion2_ = (-1 + rndGen.globalSample01<scalar>() * 2) * thetaFanDispersion_->value(t);
 
 
     switch (injectionMethod_)
@@ -749,7 +843,6 @@ void Foam::FlatFanNozzle<CloudType>::setProperties
 
     // Direction vector with random dispersion angles applied
     vector dirVec = dir0
-    + tan(degToRad(randThetaFanDispersion_))  * fanDirection_
     + tan(degToRad(randThetaFanDispersion2_))  * dispersion_vec;
 
     dirVec.normalise();
@@ -804,7 +897,34 @@ void Foam::FlatFanNozzle<CloudType>::setProperties
 
         parcel.U() += omega*rMag*d;
     }
+    const word modelType(this->coeffDict().subDict("sizeDistribution").lookup("type"));
+    
+    if (modelType == "massRosinRammler" || modelType == "RosinRammler")
+        {
+        // Set particle diameter using Rosin-Rammler distribution
+        scalar d(readScalar(this->coeffDict().subDict("sizeDistribution").subDict(modelType + "Distribution").lookup("d")));
+        scalar n(readScalar(this->coeffDict().subDict("sizeDistribution").subDict(modelType + "Distribution").lookup("n")));
 
+        static int k;
+        static constexpr label fanSamples = 1000;
+
+        label id_d = k % fanSamples;
+
+        scalar u = std::fmod(id_d*0.5698402909980532, 1.0);
+
+        //scalar u = (parcelI + 0.5)/scalar(nParcels);
+
+        parcel.d() = d*pow(-log(1.0 - u), 1.0/n);
+        k = k + 1;
+
+
+        parcel.d() = d;
+    }
+    else
+    {
+        // Set particle diameter using the provided size distribution model
+        parcel.d() = sizeDistribution_->sample();
+    }
     // Set particle diameter
     parcel.d() = sizeDistribution_->sample();
 }
