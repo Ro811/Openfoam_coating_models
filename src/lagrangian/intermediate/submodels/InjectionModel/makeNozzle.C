@@ -1,4 +1,4 @@
-#include "FlatFanNozzle.H"
+#include "FlatFanNozzle/FlatFanNozzle.H"
 #include "basicSprayCloud.H"
 
 namespace Foam
