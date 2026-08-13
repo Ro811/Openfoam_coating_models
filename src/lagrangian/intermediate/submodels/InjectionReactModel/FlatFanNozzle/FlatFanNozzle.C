@@ -553,12 +553,7 @@ void Foam::FlatFanNozzle<CloudType>::setPositionAndCell
 
     switch (distributionType_)
     {
-        // case distributionType::dtUniform:
-        // {
-        //     // Random
-        //     randThetaFan_ =(-1 + rndGen.globalSample01<scalar>() * 2) * thetaOuter_->value(t);
-        //     break;
-        // }
+        // Deterministic approaches for uniform and tapered distributions
         case distributionType::dtUniform:
         {
             static int i;
@@ -568,8 +563,6 @@ void Foam::FlatFanNozzle<CloudType>::setPositionAndCell
             label id = i % fanSamples;
 
             scalar u = std::fmod(id*0.6180339887498949, 1.0);
-
-            //scalar u = (parcelI + 0.5)/scalar(nParcels);
 
             randThetaFan_ =
                 (-1.0 + 2.0*u) * thetaMax;
@@ -588,21 +581,6 @@ void Foam::FlatFanNozzle<CloudType>::setPositionAndCell
             // Tapered distribution
             scalar thetaMax = thetaOuter_->value(t);
 
-            // Rejection sampling method to sample from the tapered distribution
-            // bool accepted = false;
-
-            // while (!accepted)
-            // {
-            //     scalar randSample = (-1 + rndGen.globalSample01<scalar>() * 2) * thetaOuter_->value(t);
-            //     scalar prob = exp(-pow((randSample/54.71), 6));
-            //     scalar randProb = rndGen.globalSample01<scalar>();
-            //     if (randProb < prob)
-            //     {
-            //         randThetaFan_ = randSample;
-            //         accepted = true;
-            //     }
-            // }
-
             // Inverse transform sampling method to sample from the tapered distribution
             static int i;
             static constexpr label fanSamples = 1000;
@@ -617,12 +595,11 @@ void Foam::FlatFanNozzle<CloudType>::setPositionAndCell
             i = i + 1;
             break;
         }
-        // Defaults to uniform distribution if an unrecognized distribution type is provided
+        // Defaults to randomized uniform distribution if an unrecognized distribution type is provided
         default:
         {
             // Random
             randThetaFan_ =(-1 + rndGen.globalSample01<scalar>() * 2) * thetaOuter_->value(t);
-            randThetaFanDispersion_ = (-1 + rndGen.globalSample01<scalar>() * 2) * thetaFanDispersion_->value(t);
             randThetaFanDispersion2_ = (-1 + rndGen.globalSample01<scalar>() * 2) * thetaFanDispersion_->value(t);
             break;
 
@@ -812,27 +789,9 @@ void Foam::FlatFanNozzle<CloudType>::setProperties
     typename CloudType::parcelType& parcel
 )
 {
-    Random& rndGen = this->owner().rndGen();
 
     // Set particle velocity
      scalar t = time - this->SOI_;
-     scalar ti = thetaInner_->value(t);
-     scalar to = thetaOuter_->value(t);
-     scalar dispersionAngle = degToRad(thetaFanDispersion_->value(t));
-     scalar coneAngle = degToRad(rndGen.sample01<scalar>()*(to - ti) + ti);
- 
-     scalar alpha = sin(coneAngle);
-     scalar dcorr = cos(coneAngle);
-    
-    // Velocity vector decomposition in spherical coordinates
-    // scalar cosPhi = cos(dispersionAngle * (2*rndGen.sample01<scalar>() - 1.0));
-    // scalar cosTheta = cos(coneAngle * (2*rndGen.sample01<scalar>() - 1.0));
-    // scalar sinPhi = sin(dispersionAngle * (2*rndGen.sample01<scalar>() - 1.0));
-    // scalar sinTheta = sin(coneAngle * (2*rndGen.sample01<scalar>() - 1.0));
-
-    // vector normal = alpha*normal_;
-    // vector dirVec = dcorr*direction_;
-    // dirVec += normal;
 
     // Normalize the direction vector
     vector dir0 = cos(degToRad(randThetaFan_)) * direction_ 
