@@ -34,6 +34,13 @@ License
 #include <fstream>
 #include <sstream>
 #include <string>
+#include "MathFunctions.H"
+#include "mathematicalConstants.H"
+ #include "error.H"
+ #include <cmath>
+ #include <limits>
+ 
+ using namespace Foam::constant::mathematical;
 
 using namespace Foam::constant;
 
@@ -494,6 +501,27 @@ Foam::label Foam::FlatFanNozzle<CloudType>::parcelsToInject
     return 0;
 }
 
+template<class CloudType>
+Foam::scalar Foam::FlatFanNozzle<CloudType>::rationalApproximation(scalar t) {
+    static const scalar c[] = {2.515517, 0.802853, 0.010328};
+    static const scalar d[] = {1.432788, 0.189269, 0.001308};
+    
+    return t - ((c[2] * t + c[1]) * t + c[0]) / 
+               (((d[2] * t + d[1]) * t + d[0]) * t + 1.0);
+}
+
+template<class CloudType>
+Foam::scalar Foam::FlatFanNozzle<CloudType>::normalCDFinverse(scalar p) {
+
+    p = std::clamp(p, 1e-6, 1.0 - 1e-6);
+
+    if (p < 0.5) {
+        return -rationalApproximation(std::sqrt(-2.0 * std::log(p)));
+    } else {
+        return rationalApproximation(std::sqrt(-2.0 * std::log(1.0 - p)));
+    }
+}
+
 
 template<class CloudType>
 Foam::scalar Foam::FlatFanNozzle<CloudType>::volumeToInject
@@ -860,32 +888,98 @@ void Foam::FlatFanNozzle<CloudType>::setProperties
     
     if (modelType == "massRosinRammler" || modelType == "RosinRammler")
         {
-        // Set particle diameter using Rosin-Rammler distribution
-        scalar d(readScalar(this->coeffDict().subDict("sizeDistribution").subDict(modelType + "Distribution").lookup("d")));
-        scalar n(readScalar(this->coeffDict().subDict("sizeDistribution").subDict(modelType + "Distribution").lookup("n")));
 
-        static int k;
-        static constexpr label fanSamples = 1000;
+            // Rosin-Rammler
 
-        label id_d = k % fanSamples;
+            // // 1. Look up primary distribution variables from subdict
+            // scalar lambda(readScalar(this->coeffDict().subDict("sizeDistribution").subDict(modelType + "Distribution").lookup("d")));
+            // scalar n(readScalar(this->coeffDict().subDict("sizeDistribution").subDict(modelType + "Distribution").lookup("n")));
+            // scalar minValue(readScalar(this->coeffDict().subDict("sizeDistribution").subDict(modelType + "Distribution").lookup("minValue")));
+            // scalar maxValue(readScalar(this->coeffDict().subDict("sizeDistribution").subDict(modelType + "Distribution").lookup("maxValue")));
 
-        scalar u = std::fmod(id_d*0.5698402909980532, 1.0);
+            // const scalar a = scalar(3)/n + scalar(1);
+            // const scalar cdfA = Foam::Math::incGamma_P(a, Foam::pow(minValue/lambda, n));
+            // const scalar cdfB = Foam::Math::incGamma_P(a, Foam::pow(maxValue/lambda, n));
 
-        //scalar u = (parcelI + 0.5)/scalar(nParcels);
+            // static int k;
+            // static constexpr label fanSamples = 150;
+            // label id_d = k % fanSamples;
 
-        parcel.d() = d*pow(-log(1.0 - u), 1.0/n);
-        k = k + 1;
+            // scalar sequenceValue = std::fmod((id_d + 0.5)*0.5698402909980532, 1.0);
+            // sequenceValue = std::clamp(sequenceValue, 1e-6, 1.0 - 1e-6);
+
+            // // 5. Scale the sequence value between the physical mass distribution limits
+            // // This acts as the mass-bounded probability input
+            // scalar u = cdfA + sequenceValue * (cdfB - cdfA);
+
+            // // 6. Apply Inverse CDF matching OpenFOAM's massRosinRammler exactly
+            // // Use a loop to prevent isolated NaN errors from breaking execution
+            // scalar sampledD = 0;
+            // do
+            // {
+            //     const scalar x = Foam::Math::invIncGamma(a, u);
+            //     sampledD = lambda * Foam::pow(x, scalar(1)/n);
+                
+            //     // Safety check fallback: if it ever hits a NaN boundary, tweak u minutely
+            //     if (std::isnan(sampledD))
+            //     {
+            //         u = std::clamp(u * 1.0001, cdfA, cdfB);
+            //     }
+            // } while (std::isnan(sampledD));
+
+            // // Assign diameter to parcel
+            // parcel.d() = sampledD;
+            // k = k + 1;
 
 
-        parcel.d() = d;
-    }
-    else
-    {
-        // Set particle diameter using the provided size distribution model
-        parcel.d() = sizeDistribution_->sample();
-    }
-    // Set particle diameter
-    parcel.d() = sizeDistribution_->sample();
+            // Log-normal (Mass-Based & Bounded)
+
+            scalar lambda(readScalar(this->coeffDict().subDict("sizeDistribution").subDict(modelType + "Distribution").lookup("d")));
+            scalar theta(readScalar(this->coeffDict().subDict("sizeDistribution").subDict(modelType + "Distribution").lookup("theta")));
+            scalar minValue(readScalar(this->coeffDict().subDict("sizeDistribution").subDict(modelType + "Distribution").lookup("minValue")));
+            scalar maxValue(readScalar(this->coeffDict().subDict("sizeDistribution").subDict(modelType + "Distribution").lookup("maxValue")));
+
+            // 2. Convert number-median (lambda) to mass-median diameter (Hatch-Choate)
+            scalar lambdaMass = lambda * Foam::exp(3.0 * Foam::sqr(theta));
+
+            // 3. Compute CDF values at physical boundaries using standard normal CDF
+            // z = (ln(d) - ln(lambdaMass)) / theta
+            scalar zMin = (Foam::log(minValue) - Foam::log(lambdaMass)) / theta;
+            scalar zMax = (Foam::log(maxValue) - Foam::log(lambdaMass)) / theta;
+
+            // OpenFOAM standard normal CDF calculation helper: 0.5 * erfc(-z / sqrt(2))
+            scalar cdfA = 0.5 * Foam::erfc(-zMin / Foam::sqrt(2.0));
+            scalar cdfB = 0.5 * Foam::erfc(-zMax / Foam::sqrt(2.0));
+
+            // 4. Deterministic repeating sequence logic
+            static int k;
+            static constexpr label fanSamples = 1000;
+            label id_d = k % fanSamples;
+
+            scalar sequenceValue = std::fmod((id_d + 0.5)*0.5698402909980532, 1.0);
+            sequenceValue = std::clamp(sequenceValue, 1e-6, 1.0 - 1e-6);
+            // 5. Scale the sequence value between the physical mass distribution limits
+            scalar u = cdfA + sequenceValue * (cdfB - cdfA);
+            u = std::clamp(u, 1e-6, 1.0 - 1e-6); // safeguard mapping limits
+
+            // Random& rndGen = this->owner().rndGen();
+            // scalar u = rndGen.position<scalar>(cdfA, cdfB);
+
+            // 6. Apply Inverse CDF using your custom rational approximation function
+            scalar zSample = normalCDFinverse(u);
+            scalar sampleD = lambdaMass * Foam::exp(theta * zSample);
+
+            // 7. Enforce truncation bounds safely and assign diameter to parcel
+            parcel.d() = sampleD;
+            k = k + 1;
+
+        }
+        else
+        {
+            // Set particle diameter using the provided size distribution model
+            parcel.d() = sizeDistribution_->sample();
+        }
+
 }
 
 

@@ -275,6 +275,10 @@ private:
 
         scalar interpolateCDFInverse(scalar x);
 
+        scalar rationalApproximation(scalar t);
+
+        scalar normalCDFinverse(scalar p);
+
 
 public:
 
