@@ -28,7 +28,7 @@ License
 
 #include "kriegerDougherty.H"
 #include "kinematicSingleLayer.H"
-#include "waxSolventEvaporation.H"
+#include "coatingSolventEvaporation.H"
 #include "addToRunTimeSelectionTable.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
@@ -58,39 +58,18 @@ void kriegerDougherty::correctMu()
 {
     const kinematicSingleLayer& film = filmType<kinematicSingleLayer>();
 
-    const auto& Wwax =
-        film.regionMesh().lookupObject<uniformDimensionedScalarField>
-        (
-            IOobject::scopedName(waxSolventEvaporation::typeName, "Wwax")
-        );
 
-    const auto& Wsolvent =
-        film.regionMesh().lookupObject<uniformDimensionedScalarField>
-        (
-            IOobject::scopedName(waxSolventEvaporation::typeName, "Wsolvent")
-        );
-
-    const auto& Ysolvent0 =
-        film.regionMesh().lookupObject<uniformDimensionedScalarField>
-        (
-            IOobject::scopedName(waxSolventEvaporation::typeName, "Ysolvent0")
-        );
+    // const auto& Ysolvent0 =
+    //     film.regionMesh().lookupObject<uniformDimensionedScalarField>
+    //     (
+    //         IOobject::scopedName(waxSolventEvaporation::typeName, "Ysolvent0")
+    //     );
 
     const auto& Ysolvent =
         film.regionMesh().lookupObject<volScalarField>
         (
-            IOobject::scopedName(waxSolventEvaporation::typeName, "Ysolvent")
+            IOobject::scopedName(coatingSolventEvaporation::typeName, "Ysolvent")
         );
-
-    const volScalarField Xsolvent
-    (
-        Ysolvent*Wsolvent/((1 - Ysolvent)*Wwax + Ysolvent*Wsolvent)
-    );
-
-    const dimensionedScalar Xsolvent0
-    (
-        Ysolvent0*Wsolvent/((1 - Ysolvent0)*Wwax + Ysolvent0*Wsolvent)
-    );
 
 
     // 1. Base term (safeguard for negative base)
@@ -100,7 +79,7 @@ void kriegerDougherty::correctMu()
     mu_ = muSolvent_ * pow(baseTerm, -muIntrinsic_ * phiMax_);
 
     // 3. Safety ceiling for viscosity (solidification cap)
-    mu_ = min(mu_, 1.0);
+    mu_ = min(mu_, dimensionedScalar("muMax", mu_.dimensions(), 1.0));
 
     mu_.correctBoundaryConditions();
 }

@@ -62,9 +62,6 @@ protected:
 
     // Protected Data
 
-        //- Molecular weight of wax [kg/kmol]
-        uniformDimensionedScalarField Wwax_;
-
         //- Molecular weight of liquid [kg/kmol]
         uniformDimensionedScalarField Wsolvent_;
 

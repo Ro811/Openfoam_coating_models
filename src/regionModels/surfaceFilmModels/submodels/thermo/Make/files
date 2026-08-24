@@ -1,0 +1,4 @@
+filmViscosityModel/kriegerDougherty/kriegerDougherty.C
+phaseChangeModel/coatingSolventEvaporation/coatingSolventEvaporation.C
+
+LIB = $(FOAM_USER_LIBBIN)/libmySubmodels

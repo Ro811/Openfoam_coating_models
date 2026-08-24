@@ -1,3 +1,0 @@
-kriegerDougherty/kriegerDougherty.C
-
-LIB = $(FOAM_USER_LIBBIN)/libmySurfaceViscosityModel

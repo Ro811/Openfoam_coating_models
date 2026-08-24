@@ -84,19 +84,6 @@ coatingSolventEvaporation::coatingSolventEvaporation
 )
 :
     phaseChangeModel(typeName, film, dict),
-    Wwax_
-    (
-        IOobject
-        (
-            IOobject::scopedName(typeName, "Wwax"),
-            film.regionMesh().time().constant(),
-            film.regionMesh().thisDb(),
-            IOobject::NO_READ,
-            IOobject::NO_WRITE,
-            IOobject::REGISTER
-        ),
-        coeffDict_.get<scalar>("Wwax")
-    ),
     Wsolvent_
     (
         IOobject
@@ -192,7 +179,6 @@ void coatingSolventEvaporation::correctModel
     // Molecular weight of vapour [kg/kmol]
     const scalar Wvap = thermo.carrier().W(vapId);
 
-    const scalar Wwax = Wwax_.value();
     const scalar Wsolvent = Wsolvent_.value();
 
     auto tevapRateCoeff = volScalarField::Internal::New
@@ -221,12 +207,6 @@ void coatingSolventEvaporation::correctModel
 
             const scalar Ysolvent = Ysolvent_[celli];
 
-            // Molefraction of solvent in liquid film
-            const scalar Xsolvent
-            (
-                Ysolvent*Wsolvent/((1 - Ysolvent)*Wwax + Ysolvent*Wsolvent)
-            );
-
             // Primary region density [kg/m3]
             const scalar rhoInfc = rhoInf[celli];
 
@@ -241,13 +221,13 @@ void coatingSolventEvaporation::correctModel
 
             const scalar pPartialCoeff
             (
-                filmThermo.pv(pc, Tloc)*activityCoeff_->value(Xsolvent)
+                filmThermo.pv(pc, Tloc)
             );
 
             scalar XsCoeff = pPartialCoeff/pc;
 
             // Vapour phase mole fraction of solvent at interface
-            scalar Xs = XsCoeff*Xsolvent;
+            scalar Xs = XsCoeff;
 
             if (Xs > 1)
             {
@@ -262,7 +242,7 @@ void coatingSolventEvaporation::correctModel
             // Vapour phase mass fraction of solvent at the interface
             const scalar YsCoeff
             (
-                XsCoeff/(XsCoeff*Xsolvent*Wsolvent + (1 - Xs)*Wvap)
+                XsCoeff/(XsCoeff*Wsolvent + (1 - Xs)*Wvap)
             );
 
             // Primary region viscosity [Pa.s]

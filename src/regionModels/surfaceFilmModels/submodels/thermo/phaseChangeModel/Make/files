@@ -1,3 +1,0 @@
-coatingSolventEvaporation/coatingSolventEvaporation.C
-
-LIB = $(FOAM_USER_LIBBIN)/libmyEvaporationModel
