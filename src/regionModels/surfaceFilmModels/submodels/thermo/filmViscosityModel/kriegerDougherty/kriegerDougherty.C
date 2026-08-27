@@ -76,7 +76,7 @@ void kriegerDougherty::correctMu()
     auto baseTerm = max(1.0 - (1.0 - Ysolvent) / phiMax_, 1e-5);
 
     // 2. Viscosity calculation
-    mu_ = muSolvent_ * pow(baseTerm, -muIntrinsic_ * phiMax_);
+    mu_ = muWater_ * pow(baseTerm, -muIntrinsic_ * phiMax_);
 
     // 3. Safety ceiling for viscosity (solidification cap)
     mu_ = min(mu_, dimensionedScalar("muMax", mu_.dimensions(), 1.0));
@@ -117,6 +117,21 @@ kriegerDougherty::kriegerDougherty
         dimensionedScalar(dimDynamicViscosity, Zero),
         fvPatchFieldBase::zeroGradientType()
     ),
+    muWater_
+    (
+        IOobject
+        (
+            "muWater",
+            film.regionMesh().time().timeName(),
+            film.regionMesh().thisDb(),
+            IOobject::NO_READ,    // Calculated via T, no file needed in 0/
+            IOobject::AUTO_WRITE,
+            IOobject::REGISTER   // Saves to time directories for post-processing
+        ),
+        film.regionMesh(),
+        dimensionedScalar(dimDynamicViscosity, Zero),
+        fvPatchFieldBase::zeroGradientType()
+    ),
     muSolventModel_
     (
         filmViscosityModel::New
@@ -141,6 +156,15 @@ void kriegerDougherty::correct
     const volScalarField& T
 )
 {
+    // or explicitly adding a dimensioned scalar to cancel units.
+    volScalarField T_dimensionless = T / dimensionedScalar("1K", dimTemperature, 1.0);
+
+    // 2. Evaluate the empirical equation using standard OpenFOAM field math
+    volScalarField exponent = 247.8 / (T_dimensionless - 140.0);
+    
+    // 3. Assign to muWater_ and explicitly apply the target viscosity dimensions
+    muWater_ = dimensionedScalar("mu_const", dimMass/dimLength/dimTime, 2.414e-5) 
+               * pow(10, exponent);
     muSolventModel_->correct(p, T);
 
     correctMu();

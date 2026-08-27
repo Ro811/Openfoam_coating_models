@@ -243,6 +243,8 @@ Foam::FlatFanNozzle<CloudType>::FlatFanNozzle
     rhoL_(this->coeffDict().getScalar("rhoL")),
     sigmaG_(this->coeffDict().getScalar("sigmaG")),
     duration_(this->coeffDict().getScalar("duration")),
+    i(0),
+    k(0),
     positionVsTime_(nullptr),
     position_(Zero),
     positionArc_(Zero),
@@ -424,6 +426,8 @@ Foam::FlatFanNozzle<CloudType>::FlatFanNozzle
     rhoL_(im.rhoL_),
     sigmaG_(im.sigmaG_),
     duration_(im.duration_),
+    i(im.i),
+    k(im.k),
     positionVsTime_(im.positionVsTime_.clone()),
     position_(im.position_),
     positionArc_(im.positionArc_),
@@ -584,8 +588,7 @@ void Foam::FlatFanNozzle<CloudType>::setPositionAndCell
         // Deterministic approaches for uniform and tapered distributions
         case distributionType::dtUniform:
         {
-            static int i;
-            static constexpr label fanSamples = 1000;
+            static constexpr label fanSamples = 900;
             scalar thetaMax = thetaOuter_->value(t);
 
             label id = i % fanSamples;
@@ -610,8 +613,7 @@ void Foam::FlatFanNozzle<CloudType>::setPositionAndCell
             scalar thetaMax = thetaOuter_->value(t);
 
             // Inverse transform sampling method to sample from the tapered distribution
-            static int i;
-            static constexpr label fanSamples = 1000;
+            static constexpr label fanSamples = 900;
 
             label id = i % fanSamples;
 
@@ -952,8 +954,7 @@ void Foam::FlatFanNozzle<CloudType>::setProperties
             scalar cdfB = 0.5 * Foam::erfc(-zMax / Foam::sqrt(2.0));
 
             // 4. Deterministic repeating sequence logic
-            static int k;
-            static constexpr label fanSamples = 1000;
+            static constexpr label fanSamples = 900;
             label id_d = k % fanSamples;
 
             scalar sequenceValue = std::fmod((id_d + 0.5)*0.5698402909980532, 1.0);
