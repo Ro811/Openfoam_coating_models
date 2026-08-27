@@ -156,6 +156,10 @@ private:
         //- Injection duration [s]
         scalar duration_;
 
+        int i;
+
+        int k;
+
         //- Position relative to SOI []
         autoPtr<Function1<vector>> positionVsTime_;
 

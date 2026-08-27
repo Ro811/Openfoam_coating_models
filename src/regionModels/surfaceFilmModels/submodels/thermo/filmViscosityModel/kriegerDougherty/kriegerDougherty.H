@@ -78,6 +78,9 @@ protected:
         //- Solvent viscosity
         volScalarField muSolvent_;
 
+        //- water T(dependence)
+        volScalarField muWater_;
+
         //- Solvent viscosity model
         autoPtr<filmViscosityModel> muSolventModel_;
 
