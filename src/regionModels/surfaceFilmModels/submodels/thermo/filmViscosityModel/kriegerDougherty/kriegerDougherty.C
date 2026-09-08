@@ -79,7 +79,7 @@ void kriegerDougherty::correctMu()
     mu_ = muWater_ * pow(baseTerm, -muIntrinsic_ * phiMax_);
 
     // 3. Safety ceiling for viscosity (solidification cap)
-    mu_ = min(mu_, dimensionedScalar("muMax", mu_.dimensions(), 1.0));
+    mu_ = min(mu_, dimensionedScalar("muMax", mu_.dimensions(), 5e3));
 
     mu_.correctBoundaryConditions();
 }

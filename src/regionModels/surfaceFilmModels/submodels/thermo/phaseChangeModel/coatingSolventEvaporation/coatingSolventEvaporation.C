@@ -129,6 +129,15 @@ coatingSolventEvaporation::coatingSolventEvaporation
     activityCoeff_
     (
         Function1<scalar>::New("activityCoeff", coeffDict_, &film.regionMesh())
+    ),
+    filmPlaneNormal_
+    (
+        coeffDict_.lookup("filmPlaneNormal")
+    ),
+
+    filmPlaneCutoff_
+    (
+        coeffDict_.get<scalar>("filmPlaneCutoff")
     )
 {}
 
@@ -152,6 +161,8 @@ void coatingSolventEvaporation::correctModel
 )
 {
     const thermoSingleLayer& film = filmType<thermoSingleLayer>();
+
+    const fvMesh& primaryMesh = this->film().primaryMesh();
 
     const volScalarField& delta = film.delta();
     const volScalarField& deltaRho = film.deltaRho();
@@ -242,7 +253,7 @@ void coatingSolventEvaporation::correctModel
             // Vapour phase mass fraction of solvent at the interface
             const scalar YsCoeff
             (
-                XsCoeff/(XsCoeff*Wsolvent + (1 - Xs)*Wvap)
+                (XsCoeff * Wsolvent)/(XsCoeff*Wsolvent + (1 - Xs)*Wvap)
             );
 
             // Primary region viscosity [Pa.s]
@@ -260,8 +271,8 @@ void coatingSolventEvaporation::correctModel
             // Sherwood number
             const scalar Sh = this->Sh(Re, Sc);
 
-            // Mass transfer coefficient [m/s]
-            evapRateCoeff[celli] = rhoInfc*Sh*Dab/(L_ + ROOTVSMALL);
+            // Mass transfer coefficient [m/s] (including stefan flow correction)
+            evapRateCoeff[celli] = rhoInfc*Sh*Dab/(L_ + ROOTVSMALL) / (1 - YsCoeff*Ysolvent + ROOTVSMALL);
 
             // Solvent mass transfer
             const scalar dm
@@ -307,6 +318,57 @@ void coatingSolventEvaporation::correctModel
     if (filmPresent)
     {
 
+        scalar YliquidAvg = Ysolvent0_.value();
+
+        // 1. Safely check if the cloud is registered in the mesh database
+        if (primaryMesh.foundObject<reactingCloud>("reactingCloud1"))
+        {
+            const reactingCloud& parcelCloud = 
+                primaryMesh.lookupObject<reactingCloud>("reactingCloud1");
+
+            const basicReactingMultiphaseCloud& parcels = 
+                dynamicCast<const basicReactingMultiphaseCloud>(parcelCloud);
+
+            
+            if (parcels.solution().active())
+            {
+                const auto& composition = parcels.composition();
+                const label idLiquid = composition.idLiquid();
+                
+                // Compute the average solvent mass fraction in the film region defined by the plane and cutoff distance
+                scalar massSum = 0.0;
+                scalar YmassSum = 0.0;
+
+                forAllConstIter(basicReactingMultiphaseCloud, parcels, iter)
+                {
+                    
+                    const auto& p = iter();
+
+                    const point& xp = p.position();
+
+                    const scalar d =
+                        (filmPlaneNormal_.x()*xp.x() + filmPlaneNormal_.y()*xp.y() + filmPlaneNormal_.z()*xp.z())
+                    /sqrt(filmPlaneNormal_.x()*filmPlaneNormal_.x() + filmPlaneNormal_.y()*filmPlaneNormal_.y() + filmPlaneNormal_.z()*filmPlaneNormal_.z());
+
+                    if (mag(d) < filmPlaneCutoff_)
+                    {
+                        const scalar mp = p.mass();
+                        const scalar YL = p.Y()[idLiquid];
+
+                        massSum += mp;
+                        YmassSum += mp*YL;
+                    }
+                }
+                reduce(massSum, sumOp<scalar>());
+                reduce(YmassSum, sumOp<scalar>());
+
+                if (massSum > SMALL)
+                {
+                    YliquidAvg = YmassSum/massSum;
+                }
+            }
+        }
+
         // Solve for the solvent mass fraction
         fvScalarMatrix YsolventEqn
         (
@@ -319,7 +381,7 @@ void coatingSolventEvaporation::correctModel
 
             // Include the effect of the impinging droplets
             // added with Ysolvent = Ysolvent0
-          + impingementRate*Ysolvent0_
+          + impingementRate*YliquidAvg
 
           - fvm::Sp
             (

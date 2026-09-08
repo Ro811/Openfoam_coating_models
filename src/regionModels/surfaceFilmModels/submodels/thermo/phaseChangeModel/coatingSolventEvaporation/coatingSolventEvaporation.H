@@ -40,6 +40,9 @@ SourceFiles
 #include "phaseChangeModel.H"
 #include "uniformDimensionedFields.H"
 #include "Function1.H"
+#include "reactingCloud.H" 
+#include "reactingMultiphaseCloud.H"
+#include "basicReactingMultiphaseCloud.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
@@ -86,6 +89,12 @@ protected:
 
         //- Activity coefficient as a function of solvent mole fraction
         autoPtr<Function1<scalar>> activityCoeff_;
+        
+        //- Normal vector of the plane used to define the film region
+        vector filmPlaneNormal_;
+        
+        //- Cutoff distance from the plane used to define the film region
+        scalar filmPlaneCutoff_;
 
 
     // Protected Member Functions

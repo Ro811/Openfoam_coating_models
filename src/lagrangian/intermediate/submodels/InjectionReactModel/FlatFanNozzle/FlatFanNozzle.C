@@ -959,12 +959,12 @@ void Foam::FlatFanNozzle<CloudType>::setProperties
 
             scalar sequenceValue = std::fmod((id_d + 0.5)*0.5698402909980532, 1.0);
             sequenceValue = std::clamp(sequenceValue, 1e-6, 1.0 - 1e-6);
-            // 5. Scale the sequence value between the physical mass distribution limits
-            scalar u = cdfA + sequenceValue * (cdfB - cdfA);
-            u = std::clamp(u, 1e-6, 1.0 - 1e-6); // safeguard mapping limits
+            // // 5. Scale the sequence value between the physical mass distribution limits
+            // scalar u = cdfA + sequenceValue * (cdfB - cdfA);
+            // u = std::clamp(u, 1e-6, 1.0 - 1e-6); // safeguard mapping limits
 
-            // Random& rndGen = this->owner().rndGen();
-            // scalar u = rndGen.position<scalar>(cdfA, cdfB);
+            Random& rndGen = this->owner().rndGen();
+            scalar u = rndGen.position<scalar>(cdfA, cdfB);
 
             // 6. Apply Inverse CDF using your custom rational approximation function
             scalar zSample = normalCDFinverse(u);
