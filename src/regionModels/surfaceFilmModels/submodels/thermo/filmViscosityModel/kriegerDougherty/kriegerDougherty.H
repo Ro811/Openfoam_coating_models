@@ -81,11 +81,17 @@ protected:
         //- water T(dependence)
         volScalarField muWater_;
 
+        //- Thermal effect
+        volScalarField alpha_term_;
+
         //- Solvent viscosity model
         autoPtr<filmViscosityModel> muSolventModel_;
 
         // - Maximum solid packing
         const double phiMax_;
+
+        // - Thermal effect coeff
+        const double alpha_;
 
 
 public:
