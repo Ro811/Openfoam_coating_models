@@ -138,6 +138,10 @@ coatingSolventEvaporation::coatingSolventEvaporation
     filmPlaneCutoff_
     (
         coeffDict_.get<scalar>("filmPlaneCutoff")
+    ),
+    Wvap
+    (
+        coeffDict_.get<scalar>("Wvap")
     )
 {}
 
@@ -169,9 +173,7 @@ void coatingSolventEvaporation::correctModel
     const surfaceScalarField& phi = film.phi();
 
     // Set local thermo properties
-    const SLGThermo& thermo = film.thermo();
     const filmThermoModel& filmThermo = film.filmThermo();
-    const label vapId = thermo.carrierId(filmThermo.name());
 
     // Retrieve fields from film model
     const scalarField& pInf = film.pPrimary();
@@ -186,9 +188,6 @@ void coatingSolventEvaporation::correctModel
     (
         max(scalar(0), availableMass - deltaMin_*rho*magSf)
     );
-
-    // Molecular weight of vapour [kg/kmol]
-    const scalar Wvap = thermo.carrier().W(vapId);
 
     const scalar Wsolvent = Wsolvent_.value();
 
@@ -215,8 +214,6 @@ void coatingSolventEvaporation::correctModel
         if (delta[celli] > deltaMin_)
         {
             filmPresent = true;
-
-            const scalar Ysolvent = Ysolvent_[celli];
 
             // Primary region density [kg/m3]
             const scalar rhoInfc = rhoInf[celli];
@@ -271,16 +268,16 @@ void coatingSolventEvaporation::correctModel
             // Sherwood number
             const scalar Sh = this->Sh(Re, Sc);
 
-            // Mass transfer coefficient [m/s] (including stefan flow correction)
-            evapRateCoeff[celli] = rhoInfc*Sh*Dab/(L_ + ROOTVSMALL) / (1 - YsCoeff*Ysolvent + ROOTVSMALL);
+            // Mass transfer coefficient [m/s]
+            evapRateCoeff[celli] = rhoInfc*Sh*Dab/(L_ + ROOTVSMALL);
 
-            // Solvent mass transfer
+            // Solvent mass transfer (saturated interface, wax is solid)
             const scalar dm
             (
                 max
                 (
                     dt*magSf[celli]
-                   *evapRateCoeff[celli]*(YsCoeff*Ysolvent - YInf[celli]),
+                   *evapRateCoeff[celli]*(YsCoeff - YInf[celli]),
                     0
                 )
             );

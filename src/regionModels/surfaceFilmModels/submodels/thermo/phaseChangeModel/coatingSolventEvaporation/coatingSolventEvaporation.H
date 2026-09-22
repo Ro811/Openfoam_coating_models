@@ -96,6 +96,9 @@ protected:
         //- Cutoff distance from the plane used to define the film region
         scalar filmPlaneCutoff_;
 
+        //- Molar mass of air [kg/kmol]
+        const scalar Wvap;
+
 
     // Protected Member Functions
 
