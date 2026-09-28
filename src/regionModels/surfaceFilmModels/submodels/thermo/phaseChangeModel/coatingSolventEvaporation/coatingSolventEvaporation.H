@@ -77,8 +77,11 @@ protected:
         //- Minimum film height for model to be active
         const scalar deltaMin_;
 
-        //- Length scale [m]
+        //- Length of plate [m]
         const scalar L_;
+
+        //- Width of plate [m]
+        const scalar W_;
 
         //- Boiling temperature factor
         //  Used to set max limit on temperature to Tb*TbFactor

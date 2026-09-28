@@ -124,6 +124,7 @@ coatingSolventEvaporation::coatingSolventEvaporation
     ),
     deltaMin_(coeffDict_.get<scalar>("deltaMin")),
     L_(coeffDict_.get<scalar>("L")),
+    W_(coeffDict_.get<scalar>("W")),
     TbFactor_(coeffDict_.getOrDefault<scalar>("TbFactor", 1.1)),
     YInfZero_(coeffDict_.getOrDefault("YInfZero", false)),
     activityCoeff_
@@ -221,6 +222,9 @@ void coatingSolventEvaporation::correctModel
             // Cell pressure [Pa]
             const scalar pc = pInf[celli];
 
+            const scalar Ysolvent = Ysolvent_[celli];
+
+
             // Calculate the boiling temperature
             const scalar Tb = filmThermo.Tb(pc);
 
@@ -253,11 +257,17 @@ void coatingSolventEvaporation::correctModel
                 (XsCoeff * Wsolvent)/(XsCoeff*Wsolvent + (1 - Xs)*Wvap)
             );
 
+            // Interface density [kg/m^3]
+            const scalar rhoInt = (pPartialCoeff * Wsolvent / (8.3145 * 1000.0 * Tloc)) 
+            + (((pc - pPartialCoeff) * Wvap) / (8.3145 * 1000.0 * Tloc));
+
+            const scalar drho = max(2 * (rhoInfc - rhoInt) / (rhoInfc + rhoInt), 0);
+
             // Primary region viscosity [Pa.s]
             const scalar muInfc = muInf[celli];
 
             // Reynolds number
-            const scalar Re = rhoInfc*mag(dU[celli])*L_/muInfc;
+            const scalar Re = rhoInfc*mag(dU[celli])*W_/muInfc;
 
             // Vapour diffusivity [m2/s]
             const scalar Dab = filmThermo.D(pc, Tloc);
@@ -266,10 +276,62 @@ void coatingSolventEvaporation::correctModel
             const scalar Sc = muInfc/(rhoInfc*(Dab + ROOTVSMALL));
 
             // Sherwood number
-            const scalar Sh = this->Sh(Re, Sc);
+            scalar Sh = this->Sh(Re, Sc);
+
+            // Natural convection length
+            const scalar Lnatural = (L_ * W_) / (2. * (L_ + W_));
+
+            // Kinematic viscosity
+            const scalar nuInfc = muInfc / rhoInfc;
+
+            // Grashof number
+            const scalar Gr = (9.81 * drho * Lnatural * Lnatural * Lnatural) / (nuInfc * nuInfc);
+
+            // Richardson number
+            const scalar Ri = Gr / ((Re + ROOTVSMALL) * (Re + ROOTVSMALL));
+
+            // Forced convection (default)
+            scalar Lchar = W_;
+
+            // Mixed
+
+            if ((Ri >= 0.1) & (Ri < 10))
+            {
+                Lchar = W_;
+                const scalar Ra = (9.81 * drho * Lchar * Lchar * Lchar) / (nuInfc * Dab);
+                
+                if (Ra < 1.0E+07)
+                {
+                    scalar Sh_nat = 0.54 * pow(Ra, 0.25);
+                    Sh = pow(pow(Sh_nat, 3.5) + pow(Sh, 3.5), 1.0 / 3.5);
+                }
+
+                else
+                {
+                    scalar Sh_nat = 0.15 * pow(Ra, 1.0 / 3.0);
+                    Sh = pow(pow(Sh_nat, 3.5) + pow(Sh, 3.5), 1.0 / 3.5);
+                }
+            }
+
+
+            else if (Ri >= 10)
+            {
+                Lchar = Lnatural; // Area/Perimeter
+                const scalar Ra = (9.81 * drho * Lchar * Lchar * Lchar) / (nuInfc * Dab);
+                
+                if (Ra < 1.0E+07)
+                {
+                    Sh = 0.54 * pow(Ra, 0.25);
+                }
+
+                else
+                {
+                    Sh = 0.15 * pow(Ra, 1.0 / 3.0);
+                }
+            }
 
             // Mass transfer coefficient [m/s]
-            evapRateCoeff[celli] = rhoInfc*Sh*Dab/(L_ + ROOTVSMALL);
+            evapRateCoeff[celli] = rhoInfc*Sh*Dab/(Lchar + ROOTVSMALL);
 
             // Solvent mass transfer (saturated interface, wax is solid)
             const scalar dm
@@ -374,7 +436,7 @@ void coatingSolventEvaporation::correctModel
          ==
             deltaRho0Bydt*Ysolvent_()
 
-          + evapRateInf
+          + (evapRateInf - evapRateCoeff) * (1 - Ysolvent_())
 
             // Include the effect of the impinging droplets
             // added with Ysolvent = Ysolvent0
@@ -383,7 +445,6 @@ void coatingSolventEvaporation::correctModel
           - fvm::Sp
             (
                 deltaRho0Bydt
-              + evapRateCoeff
               + film.rhoSp()()
               + impingementRate,
                 Ysolvent_
@@ -397,7 +458,7 @@ void coatingSolventEvaporation::correctModel
 
         scalarField dm
         (
-            dt*magSf*rhoInf*(evapRateCoeff*Ysolvent_ + evapRateInf)
+            dt*magSf*(evapRateCoeff - evapRateInf)
         );
 
         dMass += dm;
