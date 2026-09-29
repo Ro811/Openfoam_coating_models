@@ -63,7 +63,7 @@ class PAR
 {
     // Private data
 
-        NSRDSfunc5 rho_;
+        NSRDSfunc0 rho_;
         NSRDSfunc1 pv_;
         NSRDSfunc6 hl_;
         NSRDSfunc0 Cp_;
@@ -95,7 +95,7 @@ public:
         PAR
         (
             const liquidProperties& l,
-            const NSRDSfunc5& density,
+            const NSRDSfunc0& density,
             const NSRDSfunc1& vapourPressure,
             const NSRDSfunc6& heatOfVapourisation,
             const NSRDSfunc0& heatCapacity,

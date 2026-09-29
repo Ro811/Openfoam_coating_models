@@ -55,7 +55,7 @@ Foam::PAR::PAR()
         0.3449,
         4.7813e+4
     ),
-    rho_(98.343885, 0.30542, 647.13, 0.081),
+    rho_(1040, 0, 0, 0, 0, 0),
     pv_(73.649, -7258.2, -7.3037, 4.1653e-06, 2),
     hl_(647.13, 2889425.47876769, 0.3199, -0.212, 0.25795, 0),
     Cp_
@@ -104,7 +104,7 @@ Foam::PAR::PAR()
 Foam::PAR::PAR
 (
     const liquidProperties& l,
-    const NSRDSfunc5& density,
+    const NSRDSfunc0& density,
     const NSRDSfunc1& vapourPressure,
     const NSRDSfunc6& heatOfVapourisation,
     const NSRDSfunc0& heatCapacity,
