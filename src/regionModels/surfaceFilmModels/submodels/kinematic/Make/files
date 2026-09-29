@@ -1,0 +1,3 @@
+filmTurbulenceModel/laminar2/laminar2.C
+
+LIB = $(FOAM_USER_LIBBIN)/libmyLaminarModel
