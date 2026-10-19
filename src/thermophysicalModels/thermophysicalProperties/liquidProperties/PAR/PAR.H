@@ -65,7 +65,7 @@ class PAR
 
         NSRDSfunc0 rho_;
         NSRDSfunc1 pv_;
-        NSRDSfunc6 hl_;
+        NSRDSfunc0 hl_;
         NSRDSfunc0 Cp_;
         NSRDSfunc0 h_;
         NSRDSfunc7 Cpg_;
@@ -97,7 +97,7 @@ public:
             const liquidProperties& l,
             const NSRDSfunc0& density,
             const NSRDSfunc1& vapourPressure,
-            const NSRDSfunc6& heatOfVapourisation,
+            const NSRDSfunc0& heatOfVapourisation,
             const NSRDSfunc0& heatCapacity,
             const NSRDSfunc0& enthalpy,
             const NSRDSfunc7& idealGasHeatCapacity,

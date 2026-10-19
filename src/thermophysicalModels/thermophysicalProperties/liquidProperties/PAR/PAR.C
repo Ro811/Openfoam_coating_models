@@ -57,14 +57,14 @@ Foam::PAR::PAR()
     ),
     rho_(1040, 0, 0, 0, 0, 0),
     pv_(73.649, -7258.2, -7.3037, 4.1653e-06, 2),
-    hl_(647.13, 2889425.47876769, 0.3199, -0.212, 0.25795, 0),
+    hl_(2197000, 0, 0, 0, 0, 0),
     Cp_
     (
-        15341.1046350264,
-       -116.019983347211,
-        0.451013044684985,
-       -0.000783569247849015,
-        5.20127671384957e-07,
+        3435,
+        0,
+        0,
+        0,
+        0,
         0
     ),
     h_
@@ -94,7 +94,7 @@ Foam::PAR::PAR()
     ),
     mu_(-51.964, 3670.6, 5.7331, -5.3495e-29, 10),
     mug_(2.6986e-06, 0.498, 1257.7, -19570),
-    kappa_(-0.4267, 0.0056903, -8.0065e-06, 1.815e-09, 0, 0),
+    kappa_(0.392, 0, 0, 0, 0, 0),
     kappag_(6.977e-05, 1.1243, 844.9, -148850),
     sigma_(0.031, 0, 0, 0, 0, 0),
     D_(15.0, 15.0, 18.015, 28)
@@ -106,7 +106,7 @@ Foam::PAR::PAR
     const liquidProperties& l,
     const NSRDSfunc0& density,
     const NSRDSfunc1& vapourPressure,
-    const NSRDSfunc6& heatOfVapourisation,
+    const NSRDSfunc0& heatOfVapourisation,
     const NSRDSfunc0& heatCapacity,
     const NSRDSfunc0& enthalpy,
     const NSRDSfunc7& idealGasHeatCapacity,
