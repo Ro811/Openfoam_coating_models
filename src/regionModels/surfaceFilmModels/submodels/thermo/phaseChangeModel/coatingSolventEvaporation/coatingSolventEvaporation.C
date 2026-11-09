@@ -334,7 +334,7 @@ void coatingSolventEvaporation::correctModel
             evapRateCoeff[celli] = rhoInfc*Sh*Dab/(Lchar + ROOTVSMALL);
 
             // Solvent mass transfer (saturated interface, wax is solid)
-            const scalar dm
+            scalar dm
             (
                 max
                 (
@@ -344,7 +344,13 @@ void coatingSolventEvaporation::correctModel
                 )
             );
 
-            if (dm > limMass[celli])
+            if (Ysolvent < 1e-3)
+            {
+                evapRateCoeff[celli] = 0;
+                dm = 0;
+            }
+
+            if (dm > Ysolvent * limMass[celli])
             {
                 evapRateCoeff[celli] *= limMass[celli]/dm;
             }
